@@ -14,7 +14,7 @@ const SW_SCRIPT = `self.addEventListener('fetch',function(e){
 });`;
 
 http.createServer((req, res) => {
-  if (req.url === '/sw.js') {
+  if (req.url === '/sw.js' || req.url === '/g/sw.js') {
     res.writeHead(200, {'Content-Type':'application/javascript','Service-Worker-Allowed':'/'});
     res.end(SW_SCRIPT);
     return;
@@ -25,8 +25,10 @@ http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Headers', '*');
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
-  const target = urlLib.parse(req.url, true).query.url;
-  if (!target) { res.writeHead(400); res.end('Missing url'); return; }
+  const path = req.url;
+  const isProxy = path.startsWith('/g');
+  const target = isProxy ? urlLib.parse(path, true).query.u : urlLib.parse(path, true).query.url;
+  if (!target) { res.writeHead(400); res.end('Missing param'); return; }
 
   const targetUrl = decodeURIComponent(target);
   let u;
@@ -65,7 +67,7 @@ http.createServer((req, res) => {
         // NO URL rewriting — let the SW intercept all requests
         html = html.replace('<head>', '<head><base href="' + u.origin + '/">' +
           '<script>navigator.serviceWorker.register("/sw.js").catch(function(){})<\/script>' +
-          '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}' +
+          '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}try{var _r=history.replaceState;history.replaceState=function(){try{return _r.apply(this,arguments)}catch(e){}}}catch(e){}try{var _p=history.pushState;history.pushState=function(){try{return _p.apply(this,arguments)}catch(e){}}}catch(e){}' +
           'try{Object.defineProperty(Window.prototype,"parent",{get:function(){return this}})}catch(e){}' +
           '<\/script>');
         
