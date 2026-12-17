@@ -30,7 +30,7 @@ http.createServer((req, res) => {
       'Accept': req.headers['accept'] || '*/*',
       'Accept-Language': 'en-US,en;q=0.9',
     },
-    timeout: 30000
+    timeout: 180000
   };
 
   const proxyReq = mod.request(options, (proxyRes) => {
