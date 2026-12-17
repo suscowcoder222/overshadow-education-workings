@@ -18,7 +18,7 @@ http.createServer((req, res) => {
   try { u = new URL(targetUrl); } catch (e) { res.writeHead(400); res.end('Invalid URL'); return; }
 
   const mod = u.protocol === 'https:' ? https : http;
-  const proxyBase = `https://${req.headers.host}/proxy?url=`;
+  const proxyBase = 'https://' + req.headers.host + '/proxy?url=';
 
   const options = {
     hostname: u.hostname,
@@ -29,13 +29,9 @@ http.createServer((req, res) => {
       'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
       'Accept': req.headers['accept'] || '*/*',
       'Accept-Language': 'en-US,en;q=0.9',
-      'Referer': proxyBase + encodeURIComponent(targetUrl),
     },
     timeout: 30000
   };
-
-  // Preserve original Accept header for JS/CSS
-  if (req.headers['accept']) options.headers['Accept'] = req.headers['accept'];
 
   const proxyReq = mod.request(options, (proxyRes) => {
     const headers = { 'access-control-allow-origin': '*' };
@@ -46,28 +42,25 @@ http.createServer((req, res) => {
 
     const ct = (proxyRes.headers['content-type'] || '').toLowerCase();
 
-    // HTML: rewrite URLs + inject anti-frame script
     if (ct.includes('text/html')) {
       let html = '';
       proxyRes.on('data', c => html += c.toString());
       proxyRes.on('end', () => {
-        // Remove existing base tag
+        // Remove any existing base tag — it breaks JS module resolution
         html = html.replace(/<base[^>]*>/gi, '');
-        // Inject anti-frame script + base tag right after <head>
-        html = html.replace(/<head[^>]*>/i, (match) => {
-          return match + '<base href="' + u.origin + '/">' +
-            '<script>(function(){try{Object.defineProperty(window,"top",{value:window,configurable:false,writable:false});Object.defineProperty(window,"parent",{value:window,configurable:false,writable:false})}catch(e){}})();<\/script>';
-        });
-        // Rewrite absolute URLs in href, src, action
+        
+        // Rewrite absolute URLs
         html = html.replace(/(href|src|action)=["'](https?:\/\/[^"']*?)["']/gi,
           (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent(url) + '"');
-        // Rewrite protocol-relative URLs
         html = html.replace(/(href|src|action)=["'](\/\/[^"']*?)["']/gi,
           (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent('https:' + url) + '"');
+        // Rewrite RELATIVE URLs (starting with /)
+        html = html.replace(/(href|src|action)=["'](\/[^"']*?)["']/gi,
+          (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent(u.origin + url) + '"');
         // Rewrite CSS url() references
-        html = html.replace(/url\(["']?(https?:\/\/[^"')\s]+)["']?\)/gi,
+        html = html.replace(/url\(["']?(https?:\/\/[^"'\)\s]+)["']?\)/gi,
           (_, url) => 'url("' + proxyBase + encodeURIComponent(url) + '")');
-        // Inject dark mode (only if not already dark)
+        // Inject dark mode
         html = html.replace('</head>',
           '<style>html{filter:invert(0.9)hue-rotate(180deg)}img,video,canvas{filter:invert(1)hue-rotate(180deg)}</style></head>');
 
@@ -76,7 +69,6 @@ http.createServer((req, res) => {
         res.end(html);
       });
     } else {
-      // Non-HTML: pass through as-is (no rewriting)
       res.writeHead(proxyRes.statusCode || 200, headers);
       proxyRes.pipe(res);
     }
