@@ -4,7 +4,7 @@ const urlLib = require('url');
 
 const PORT = process.env.PORT || 3000;
 
-// Service Worker script — intercepts all requests and proxies them
+// Service Worker — intercepts ALL requests and proxies them through Railway
 const SW_SCRIPT = `self.addEventListener('fetch',function(e){
   var url=e.request.url;
   if(url.includes('/proxy?url=')||url===self.location.origin+'/')return;
@@ -14,7 +14,6 @@ const SW_SCRIPT = `self.addEventListener('fetch',function(e){
 });`;
 
 http.createServer((req, res) => {
-  // Serve Service Worker at /sw.js
   if (req.url === '/sw.js') {
     res.writeHead(200, {'Content-Type':'application/javascript','Service-Worker-Allowed':'/'});
     res.end(SW_SCRIPT);
@@ -34,7 +33,6 @@ http.createServer((req, res) => {
   try { u = new URL(targetUrl); } catch (e) { res.writeHead(400); res.end('Invalid URL'); return; }
 
   const mod = u.protocol === 'https:' ? https : http;
-  const proxyBase = 'https://' + req.headers.host + '/proxy?url=';
 
   const options = {
     hostname: u.hostname,
@@ -62,30 +60,16 @@ http.createServer((req, res) => {
       let html = '';
       proxyRes.on('data', c => html += c.toString());
       proxyRes.on('end', () => {
-        html = html.replace(/<base[^>]*>/gi, '');
         html = html.replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '');
-        
-        // Inject SW registration + base tag + anti-frame
-        var swReg = '<script>navigator.serviceWorker.register("/sw.js").catch(function(){})<\/script>';
-        html = html.replace('<head>', '<head><base href="' + u.origin + '/">' + swReg +
+        // Inject base tag pointing to original site + SW registration + anti-frame script
+        // NO URL rewriting — let the SW intercept all requests
+        html = html.replace('<head>', '<head><base href="' + u.origin + '/">' +
+          '<script>navigator.serviceWorker.register("/sw.js").catch(function(){})<\/script>' +
           '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}' +
           'try{Object.defineProperty(Window.prototype,"parent",{get:function(){return this}})}catch(e){}' +
           '<\/script>');
-        
-        // Decode HTML entities
-        function decodeEntities(s) { return s.replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'"); }
-        
-        // Rewrite URLs through proxy
-        // Rewrite ALL external URLs through proxy
-        html = html.replace(/(href|src|action)=["'](https?:\/\/[^"']*?)["']/gi,
-          (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent(decodeEntities(url)) + '"');
-        html = html.replace(/(href|src|action)=["'](\/\/[^"']*?)["']/gi,
-          (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent('https:' + url) + '"');
-        html = html.replace(/url\(["']?(https?:\/\/[^"'\)\s]+)["']?\)/gi,
-          (_, url) => 'url("' + proxyBase + encodeURIComponent(url) + '")');
         html = html.replace('</head>',
           '<style>html{filter:invert(0.9)hue-rotate(180deg)}img,video,canvas{filter:invert(1)hue-rotate(180deg)}</style></head>');
-
         headers['content-length'] = Buffer.byteLength(html);
         res.writeHead(proxyRes.statusCode || 200, headers);
         res.end(html);
