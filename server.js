@@ -50,7 +50,7 @@ http.createServer((req, res) => {
         html = html.replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '');
 
         // Inject anti-frame script at the top of head — overrides top/parent before any page JS runs
-        html = html.replace('<head>', '<head>' +
+        html = html.replace('<head>', '<head><base href="' + u.origin + '/">' +
           '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}' +
           'try{Object.defineProperty(Window.prototype,"parent",{get:function(){return this}})}catch(e){}' +
           'try{Object.defineProperty(window,"top",{get:function(){return window}})}catch(e){}' +
@@ -62,7 +62,8 @@ http.createServer((req, res) => {
           return s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
         }
 
-        html = html.replace(/(href|src|action)=["'](https?:\/\/[^"']*?)["']/gi,
+        // Skip same-origin URLs — let module system resolve against base tag
+        html = html.replace(/(href|src|action)=["'](https?:\/\/(?!www\.youtube\.com)[^"']*?)["']/gi,
           (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent(decodeEntities(url)) + '"');
         html = html.replace(/(href|src|action)=["'](\/\/[^"']*?)["']/gi,
           (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent('https:' + url) + '"');
