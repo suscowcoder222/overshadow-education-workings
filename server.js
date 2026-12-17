@@ -75,8 +75,9 @@ http.createServer((req, res) => {
         // Decode HTML entities
         function decodeEntities(s) { return s.replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'"); }
         
-        // Rewrite URLs (only cross-origin)
-        html = html.replace(/(href|src|action)=["'](https?:\/\/(?!' + u.hostname.replace(/\./g,'\.') + ')[^"']*?)["']/gi,
+        // Rewrite URLs through proxy
+        // Rewrite ALL external URLs through proxy
+        html = html.replace(/(href|src|action)=["'](https?:\/\/[^"']*?)["']/gi,
           (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent(decodeEntities(url)) + '"');
         html = html.replace(/(href|src|action)=["'](\/\/[^"']*?)["']/gi,
           (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent('https:' + url) + '"');
