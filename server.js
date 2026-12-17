@@ -4,7 +4,23 @@ const urlLib = require('url');
 
 const PORT = process.env.PORT || 3000;
 
+// Service Worker script — intercepts all requests and proxies them
+const SW_SCRIPT = `self.addEventListener('fetch',function(e){
+  var url=e.request.url;
+  if(url.includes('/proxy?url=')||url===self.location.origin+'/')return;
+  e.respondWith(fetch(self.location.origin+'/proxy?url='+encodeURIComponent(url),{
+    headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
+  }));
+});`;
+
 http.createServer((req, res) => {
+  // Serve Service Worker at /sw.js
+  if (req.url === '/sw.js') {
+    res.writeHead(200, {'Content-Type':'application/javascript','Service-Worker-Allowed':'/'});
+    res.end(SW_SCRIPT);
+    return;
+  }
+
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', '*');
@@ -48,30 +64,24 @@ http.createServer((req, res) => {
       proxyRes.on('end', () => {
         html = html.replace(/<base[^>]*>/gi, '');
         html = html.replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '');
-
-        // Inject anti-frame script at the top of head — overrides top/parent before any page JS runs
-        html = html.replace('<head>', '<head><base href="' + u.origin + '/">' +
+        
+        // Inject SW registration + base tag + anti-frame
+        var swReg = '<script>navigator.serviceWorker.register("/sw.js").catch(function(){})<\/script>';
+        html = html.replace('<head>', '<head><base href="' + u.origin + '/">' + swReg +
           '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}' +
           'try{Object.defineProperty(Window.prototype,"parent",{get:function(){return this}})}catch(e){}' +
-          'try{Object.defineProperty(window,"top",{get:function(){return window}})}catch(e){}' +
-          'try{Object.defineProperty(window,"parent",{get:function(){return window}})}catch(e){}' +
           '<\/script>');
-
-        // Decode HTML entities before encoding for proxy URL
-        function decodeEntities(s) {
-          return s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
-        }
-
-        // Skip same-origin URLs — let module system resolve against base tag
-        html = html.replace(/(href|src|action)=["'](https?:\/\/(?!www\.youtube\.com)[^"']*?)["']/gi,
+        
+        // Decode HTML entities
+        function decodeEntities(s) { return s.replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&#39;/g,"'"); }
+        
+        // Rewrite URLs (only cross-origin)
+        html = html.replace(/(href|src|action)=["'](https?:\/\/(?!' + u.hostname.replace(/\./g,'\.') + ')[^"']*?)["']/gi,
           (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent(decodeEntities(url)) + '"');
         html = html.replace(/(href|src|action)=["'](\/\/[^"']*?)["']/gi,
           (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent('https:' + url) + '"');
-        html = html.replace(/(href|src|action)=["'](\/[^"']*?)["']/gi,
-          (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent(u.origin + decodeEntities(url)) + '"');
-        html = html.replace(/url\(["']?(https?:\/\/[^"')\s]+)["']?\)/gi,
+        html = html.replace(/url\(["']?(https?:\/\/[^"'\)\s]+)["']?\)/gi,
           (_, url) => 'url("' + proxyBase + encodeURIComponent(url) + '")');
-
         html = html.replace('</head>',
           '<style>html{filter:invert(0.9)hue-rotate(180deg)}img,video,canvas{filter:invert(1)hue-rotate(180deg)}</style></head>');
 
