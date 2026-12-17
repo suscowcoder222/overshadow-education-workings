@@ -68,8 +68,7 @@ http.createServer((req, res) => {
           '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}' +
           'try{Object.defineProperty(Window.prototype,"parent",{get:function(){return this}})}catch(e){}' +
           '<\/script>');
-        html = html.replace('</head>',
-          '<style>html{filter:invert(0.9)hue-rotate(180deg)}img,video,canvas{filter:invert(1)hue-rotate(180deg)}</style></head>');
+        
         headers['content-length'] = Buffer.byteLength(html);
         res.writeHead(proxyRes.statusCode || 200, headers);
         res.end(html);
