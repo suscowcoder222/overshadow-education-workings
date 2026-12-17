@@ -7,7 +7,7 @@ const PORT = process.env.PORT || 3000;
 // Service Worker
 const SW_SCRIPT = `self.addEventListener('fetch',function(e){
   var url=e.request.url;
-  if(url.includes('/g?u=')||url===self.location.origin+'/')return;
+  if(url.includes('/g?u=')||url===self.location.origin+'/')return;if(url.includes('youtube.com')||url.includes('ytimg.com')||url.includes('googleapis.com')||url.includes('gstatic.com')||url.includes('ggpht.com')||url.includes('googlevideo.com')||url.includes('doubleclick.net')||url.includes('google.com'))return;
   e.respondWith(fetch(self.location.origin+'/g?u='+encodeURIComponent(url),{
     headers:{'User-Agent':'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'}
   }));
