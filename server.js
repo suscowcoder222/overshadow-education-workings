@@ -30,7 +30,7 @@ http.createServer((req, res) => {
       'Accept': req.headers['accept'] || '*/*',
       'Accept-Language': 'en-US,en;q=0.9',
     },
-    timeout: 180000
+    timeout: 300000
   };
 
   const proxyReq = mod.request(options, (proxyRes) => {
@@ -46,21 +46,31 @@ http.createServer((req, res) => {
       let html = '';
       proxyRes.on('data', c => html += c.toString());
       proxyRes.on('end', () => {
-        // Remove any existing base tag — it breaks JS module resolution
         html = html.replace(/<base[^>]*>/gi, '');
-        
-        // Rewrite absolute URLs
+        html = html.replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '');
+
+        // Inject anti-frame script at the top of head — overrides top/parent before any page JS runs
+        html = html.replace('<head>', '<head>' +
+          '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}' +
+          'try{Object.defineProperty(Window.prototype,"parent",{get:function(){return this}})}catch(e){}' +
+          'try{Object.defineProperty(window,"top",{get:function(){return window}})}catch(e){}' +
+          'try{Object.defineProperty(window,"parent",{get:function(){return window}})}catch(e){}' +
+          '<\/script>');
+
+        // Decode HTML entities before encoding for proxy URL
+        function decodeEntities(s) {
+          return s.replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+        }
+
         html = html.replace(/(href|src|action)=["'](https?:\/\/[^"']*?)["']/gi,
-          (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent(url) + '"');
+          (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent(decodeEntities(url)) + '"');
         html = html.replace(/(href|src|action)=["'](\/\/[^"']*?)["']/gi,
           (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent('https:' + url) + '"');
-        // Rewrite RELATIVE URLs (starting with /)
         html = html.replace(/(href|src|action)=["'](\/[^"']*?)["']/gi,
-          (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent(u.origin + url) + '"');
-        // Rewrite CSS url() references
-        html = html.replace(/url\(["']?(https?:\/\/[^"'\)\s]+)["']?\)/gi,
+          (_, attr, url) => attr + '="' + proxyBase + encodeURIComponent(u.origin + decodeEntities(url)) + '"');
+        html = html.replace(/url\(["']?(https?:\/\/[^"')\s]+)["']?\)/gi,
           (_, url) => 'url("' + proxyBase + encodeURIComponent(url) + '")');
-        // Inject dark mode
+
         html = html.replace('</head>',
           '<style>html{filter:invert(0.9)hue-rotate(180deg)}img,video,canvas{filter:invert(1)hue-rotate(180deg)}</style></head>');
 
