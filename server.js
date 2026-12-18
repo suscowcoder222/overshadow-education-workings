@@ -31,7 +31,15 @@ app.get('/uv/uv.config.js', (req, res) => {
   res.end(UV_CONFIG);
 });
 
-app.use('/uv/', express.static(uvPath));
+// UV static files with SW header
+app.use('/uv/', express.static(uvPath, {
+  setHeaders: function(res, path) {
+    if (path.endsWith('uv.sw.js')) {
+      res.setHeader('Service-Worker-Allowed', '/');
+      res.setHeader('Cache-Control', 'no-cache');
+    }
+  }
+}));
 
 // SW registration page (serves as landing page for Railway origin)
 const SW_PAGE = '<!DOCTYPE html><html><head><title>Overshadowed</title><script>navigator.serviceWorker.register("/uv/uv.sw.js").then(function(){window.location.href="/"}).catch(function(){window.location.href="/"})</script></head><body>Loading...</body></html>';
