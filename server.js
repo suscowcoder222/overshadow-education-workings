@@ -21,10 +21,13 @@ app.get('/sw.js', (req, res) => {
     'self.addEventListener("fetch",function(e){',
     'try{',
     'var u=e.request.url;',
-    'if(u.indexOf("/e?u=")>=0||u===self.location.origin+"/"||u.indexOf("chrome-extension://")===0||u.indexOf("data:")===0)return;',
+    'if(u===self.location.origin+"/"||u.indexOf("chrome-extension://")===0||u.indexOf("data:")===0)return;',
+    'if(u.indexOf(self.location.origin+"/e?u=")===0)return;',
+    'try{',
     'var b=btoa(u).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_");',
-    'e.respondWith(fetch("/e?u="+b,{headers:{"User-Agent":"Mozilla/5.0"}}))',
-    '}catch(er){}',
+    'e.respondWith(fetch(self.location.origin+"/e?u="+b,{headers:{"User-Agent":"Mozilla/5.0"}}));',
+    '}catch(e2){console.log("SW btoa error",u.slice(0,50))}',
+    '}catch(e3){console.log("SW error",e3.message)}',
     '});'
   ].join('');
   res.setHeader('Service-Worker-Allowed', '/');
