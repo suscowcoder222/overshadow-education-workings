@@ -86,8 +86,8 @@ http.createServer((req, res) => {
     Object.entries(proxyRes.headers).forEach(([k, v]) => {
       if (!stripHeaders.includes(k.toLowerCase())) headers[k] = v;
     });
-    // Override CSP to allow SW and all resources
-    headers['content-security-policy'] = "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src *; connect-src *; frame-src *; media-src *; worker-src 'self' blob:";
+    // Override CSP to allow ALL resources (scripts/styles from any domain)
+    headers['content-security-policy'] = "default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; script-src * 'unsafe-inline' 'unsafe-eval'; style-src * 'unsafe-inline'; img-src * data: blob:; font-src * data:; connect-src *; frame-src *; media-src *; manifest-src *; worker-src * blob:;";
 
     const ct = (proxyRes.headers['content-type'] || '').toLowerCase();
     if (ct.includes('text/html')) {
@@ -96,6 +96,9 @@ http.createServer((req, res) => {
       proxyRes.on('end', () => {
         html = html.replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '');
         html = html.replace(/<meta[^>]+http-equiv=["']?x-frame-options["']?[^>]*>/gi, '');
+        html = html.replace(/<meta[^>]+http-equiv=["']?x-frame-options["']?[^>]*>/gi, '');
+        html = html.replace(/x-frame-options/i, 'x-frame-options-removed');
+        html = html.replace(/X-Frame-Options/i, 'X-Frame-Options-removed');
         // Use absolute URLs for SW (base tag affects ALL URL resolution in the document)
         var swOrigin = 'https://' + (req.headers.host || 'localhost:' + PORT);
         html = html.replace('<head>', '<head>'
