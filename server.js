@@ -9,7 +9,21 @@ http.createServer((req, res) => {
   
   if (req.url === '/sw.js') {
     res.writeHead(200, {'Content-Type': 'application/javascript', 'Service-Worker-Allowed': '/'});
-    res.end('self.addEventListener("install",function(){self.skipWaiting()});self.addEventListener("activate",function(e){e.waitUntil(clients.claim())});var _f=0;self.addEventListener("fetch",function(e){_f++;var u=e.request.url;if(u.includes("/e?u=")||u===self.location.origin+"/"||u.startsWith("chrome-extension://")||u.startsWith("data:"))return;try{var b=btoa(u).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_");e.respondWith(fetch("/e?u="+b,{headers:{"User-Agent":"Mozilla/5.0"}}))}catch(er){}});self.addEventListener("message",function(e){e.ports[0].postMessage({count:_f})});');
+    // SW: intercept all requests, encode URL as base64, proxy through /e?u=
+    // Use String.fromCharCode to avoid backslash issues in string literal
+    var swCode = [
+      'self.addEventListener("install",function(){self.skipWaiting()});',
+      'self.addEventListener("activate",function(e){e.waitUntil(clients.claim())});',
+      'self.addEventListener("fetch",function(e){',
+      'try{',
+      'var u=e.request.url;',
+      'if(u.indexOf("/e?u=")>=0||u===self.location.origin+"/"||u.indexOf("chrome-extension://")===0||u.indexOf("data:")===0)return;',
+      'var b=btoa(u).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_");',
+      'e.respondWith(fetch("/e?u="+b,{headers:{"User-Agent":"Mozilla/5.0"}}))',
+      '}catch(er){}',
+      '});'
+    ].join('');
+    res.end(swCode);
     return;
   }
 
@@ -44,7 +58,10 @@ http.createServer((req, res) => {
           html = html.replace(/<meta[^>]+http-equiv=["']?(?:content-security-policy|x-frame-options)["']?[^>]*>/gi, '');
           html = html.replace(/x-frame-options/gi, 'x-frame-options-removed');
           var swOrigin = 'https://' + (req.headers.host || 'localhost:' + PORT);
-          html = html.replace('<head>', '<head><script>navigator.serviceWorker.register("' + swOrigin + '/sw.js",{scope:"' + swOrigin + '/"}).then(function(){if(!sessionStorage.getItem("swr")){sessionStorage.setItem("swr","1");setTimeout(function(){location.reload()},500)}}).catch(function(){})</script><base href="' + u.origin + '/"><script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}try{Object.defineProperty(Window.prototype,"parent",{get:function(){return this}})}catch(e){}try{var _r=history.replaceState;history.replaceState=function(){try{return _r.apply(this,arguments)}catch(e){}}}catch(e){}try{var _p=history.pushState;history.pushState=function(){try{return _p.apply(this,arguments)}catch(e){}}}catch(e){}</script>');
+          html = html.replace('<head>', '<head>'
+            + '<script>navigator.serviceWorker.register("' + swOrigin + '/sw.js",{scope:"' + swOrigin + '/"}).then(function(){if(!sessionStorage.getItem("swr")){sessionStorage.setItem("swr","1");setTimeout(function(){location.reload()},500)}}).catch(function(){})</script>'
+            + '<base href="' + u.origin + '/">'
+            + '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}try{Object.defineProperty(Window.prototype,"parent",{get:function(){return this}})}catch(e){}try{var _r=history.replaceState;history.replaceState=function(){try{return _r.apply(this,arguments)}catch(e){}}}catch(e){}try{var _p=history.pushState;history.pushState=function(){try{return _p.apply(this,arguments)}catch(e){}}}catch(e){}</script>');
           headers['content-length'] = Buffer.byteLength(html);
           res.writeHead(proxyRes.statusCode || 200, headers);
           res.end(html);
