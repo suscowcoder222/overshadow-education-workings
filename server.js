@@ -88,19 +88,19 @@ app.get('/e', (req, res) => {
           var origin = u.origin;
           html = html.replace(/(<script[^>]+src=["'])(https?:\/\/[^"']+)(["'])/gi, function(m, pre, url, post) {
             if (url.indexOf(origin) !== 0 && url.indexOf('chrome-extension') === -1) {
-              return pre + '/e?u=' + Buffer.from(url).toString('base64').replace(/=/g, '') + post;
+              var host = req.headers.host || 'localhost:' + PORT; return pre + 'https://' + host + '/e?u=' + Buffer.from(url).toString('base64').replace(/=/g, '') + post;
             }
             return m;
           });
           html = html.replace(/(<link[^>]+href=["'])(https?:\/\/[^"']+)(["'])/gi, function(m, pre, url, post) {
             if (url.indexOf(origin) !== 0 && url.indexOf('chrome-extension') === -1) {
-              return pre + '/e?u=' + Buffer.from(url).toString('base64').replace(/=/g, '') + post;
+              var host = req.headers.host || 'localhost:' + PORT; return pre + 'https://' + host + '/e?u=' + Buffer.from(url).toString('base64').replace(/=/g, '') + post;
             }
             return m;
           });
           html = html.replace(/(<img[^>]+src=["'])(https?:\/\/[^"']+)(["'])/gi, function(m, pre, url, post) {
             if (url.indexOf(origin) !== 0 && url.indexOf('data:') === -1) {
-              return pre + '/e?u=' + Buffer.from(url).toString('base64').replace(/=/g, '') + post;
+              var host = req.headers.host || 'localhost:' + PORT; return pre + 'https://' + host + '/e?u=' + Buffer.from(url).toString('base64').replace(/=/g, '') + post;
             }
             return m;
           });
