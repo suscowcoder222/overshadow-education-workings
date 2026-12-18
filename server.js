@@ -52,6 +52,24 @@ app.use((req, res, next) => {
   next();
 });
 
+// Handle /e?u=BASE64 (backward compatibility with frontend)
+app.get('/e', (req, res) => {
+  const target = req.query.u;
+  if (!target) return res.status(400).end('Missing u');
+  try {
+    var b = target.replace(/-/g, '+').replace(/_/g, '/');
+    while (b.length % 4) b += '=';
+    var decoded = Buffer.from(b, 'base64').toString();
+    // XOR encode for UV (simple XOR with key 2)
+    var xored = '';
+    for (var i = 0; i < decoded.length; i++) xored += String.fromCharCode(decoded.charCodeAt(i) ^ 2);
+    var uvPath = Buffer.from(xored).toString('base64').replace(/=/g, '');
+    res.redirect('/service/' + uvPath);
+  } catch(e) {
+    res.status(400).end('Invalid encoding');
+  }
+});
+
 // Legacy /g redirect to UV
 app.get('/g', (req, res) => {
   const target = req.query.u || req.query.url;
