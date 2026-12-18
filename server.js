@@ -10,10 +10,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const bare = createBareServer('/bare/');
 
-// UV static files
-app.use('/uv/', express.static(uvPath));
-
-// UV config served as JS
+// UV config served as JS (BEFORE static files to override default)
 const UV_CONFIG = [
   "self.__uv$config = {",
   "  prefix: '/service/',",
@@ -31,6 +28,9 @@ app.get('/uv/uv.config.js', (req, res) => {
   res.type('application/javascript');
   res.end(UV_CONFIG);
 });
+
+// UV static files
+app.use('/uv/', express.static(uvPath));
 
 // Legacy /g endpoint for backward compatibility (game loaders)
 app.get('/g', (req, res) => {
