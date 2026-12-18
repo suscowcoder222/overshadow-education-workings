@@ -82,10 +82,33 @@ app.get('/e', (req, res) => {
         proxyRes.on('end', function() {
           html = html.replace(/<meta[^>]+http-equiv=["']?(?:content-security-policy|x-frame-options)["']?[^>]*>/gi, '');
           html = html.replace(/x-frame-options/gi, 'x-frame-options-removed');
+          
+          // Rewrite ALL external resource URLs to go through proxy
+          // This ensures JS gets the same-origin->cors rewrite even without SW
+          var origin = u.origin;
+          html = html.replace(/(<script[^>]+src=["'])(https?:\/\/[^"']+)(["'])/gi, function(m, pre, url, post) {
+            if (url.indexOf(origin) !== 0 && url.indexOf('chrome-extension') === -1) {
+              return pre + '/e?u=' + Buffer.from(url).toString('base64').replace(/=/g, '') + post;
+            }
+            return m;
+          });
+          html = html.replace(/(<link[^>]+href=["'])(https?:\/\/[^"']+)(["'])/gi, function(m, pre, url, post) {
+            if (url.indexOf(origin) !== 0 && url.indexOf('chrome-extension') === -1) {
+              return pre + '/e?u=' + Buffer.from(url).toString('base64').replace(/=/g, '') + post;
+            }
+            return m;
+          });
+          html = html.replace(/(<img[^>]+src=["'])(https?:\/\/[^"']+)(["'])/gi, function(m, pre, url, post) {
+            if (url.indexOf(origin) !== 0 && url.indexOf('data:') === -1) {
+              return pre + '/e?u=' + Buffer.from(url).toString('base64').replace(/=/g, '') + post;
+            }
+            return m;
+          });
+          
           var swOrigin = 'https://' + (req.headers.host || 'localhost:' + PORT);
           html = html.replace('<head>', '<head>'
             + '<script>navigator.serviceWorker.register("' + swOrigin + '/sw.js",{scope:"' + swOrigin + '/"}).then(function(){if(!sessionStorage.getItem("swr")){sessionStorage.setItem("swr","1");setTimeout(function(){location.reload()},500)}}).catch(function(){})</script>'
-            + '<base href="' + u.origin + '/">'
+            + '<base href="' + origin + '/">'
             + '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}try{Object.defineProperty(Window.prototype,"parent",{get:function(){return this}})}catch(e){}try{var _r=history.replaceState;history.replaceState=function(){try{return _r.apply(this,arguments)}catch(e){}}}catch(e){}try{var _p=history.pushState;history.pushState=function(){try{return _p.apply(this,arguments)}catch(e){}}}catch(e){}</script>');
           headers['content-length'] = Buffer.byteLength(html);
           res.writeHead(proxyRes.statusCode || 200, headers);
