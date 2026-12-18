@@ -9,8 +9,6 @@ http.createServer((req, res) => {
   
   if (req.url === '/sw.js') {
     res.writeHead(200, {'Content-Type': 'application/javascript', 'Service-Worker-Allowed': '/'});
-    // SW: intercept all requests, encode URL as base64, proxy through /e?u=
-    // Use String.fromCharCode to avoid backslash issues in string literal
     var swCode = [
       'self.addEventListener("install",function(){self.skipWaiting()});',
       'self.addEventListener("activate",function(e){e.waitUntil(clients.claim())});',
@@ -51,7 +49,10 @@ http.createServer((req, res) => {
       headers['content-security-policy'] = "default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; script-src * 'unsafe-inline' 'unsafe-eval'; style-src * 'unsafe-inline'; img-src * data: blob:; font-src * data:; connect-src *; frame-src *; media-src *";
       ['x-frame-options','content-security-policy','content-security-policy-report-only'].forEach(function(h) { delete headers[h]; });
       
-      if ((proxyRes.headers['content-type'] || '').includes('text/html')) {
+      var ct = (proxyRes.headers['content-type'] || '').toLowerCase();
+      
+      // For HTML: inject SW, base tag, anti-frame, history patch
+      if (ct.includes('text/html')) {
         var html = '';
         proxyRes.on('data', function(c) { html += c.toString(); });
         proxyRes.on('end', function() {
@@ -65,6 +66,16 @@ http.createServer((req, res) => {
           headers['content-length'] = Buffer.byteLength(html);
           res.writeHead(proxyRes.statusCode || 200, headers);
           res.end(html);
+        });
+      // For JavaScript: rewrite "same-origin" to "cors" so SW can intercept
+      } else if (ct.includes('javascript')) {
+        var js = '';
+        proxyRes.on('data', function(c) { js += c.toString(); });
+        proxyRes.on('end', function() {
+          js = js.replace(/"same-origin"/g, '"cors"').replace(/'same-origin'/g, "'cors'");
+          headers['content-length'] = Buffer.byteLength(js);
+          res.writeHead(proxyRes.statusCode || 200, headers);
+          res.end(js);
         });
       } else {
         res.writeHead(proxyRes.statusCode || 200, headers);
