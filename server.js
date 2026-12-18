@@ -13,6 +13,26 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const bare = createBareServer('/bare/');
 
+// ---- SW file ----
+app.get('/sw.js', (req, res) => {
+  var swCode = [
+    'self.addEventListener("install",function(){self.skipWaiting()});',
+    'self.addEventListener("activate",function(e){e.waitUntil(clients.claim())});',
+    'self.addEventListener("fetch",function(e){',
+    'try{',
+    'var u=e.request.url;',
+    'if(u.indexOf("/e?u=")>=0||u===self.location.origin+"/"||u.indexOf("chrome-extension://")===0||u.indexOf("data:")===0)return;',
+    'var b=btoa(u).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_");',
+    'e.respondWith(fetch("/e?u="+b,{headers:{"User-Agent":"Mozilla/5.0"}}))',
+    '}catch(er){}',
+    '});'
+  ].join('');
+  res.setHeader('Service-Worker-Allowed', '/');
+  res.setHeader('Cache-Control', 'no-cache');
+  res.type('application/javascript');
+  res.end(swCode);
+});
+
 // ---- UV Setup ----
 app.get('/uv/uv.config.js', (req, res) => {
   res.type('application/javascript');
