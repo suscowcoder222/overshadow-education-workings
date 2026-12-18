@@ -12,7 +12,6 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const bare = createBareServer('/bare/');
 
-// UV config
 const UV_CONFIG = [
   'self.__uv$config = {',
   "  prefix: '/service/',",
@@ -31,32 +30,52 @@ app.get('/uv/uv.config.js', (req, res) => {
   res.end(UV_CONFIG);
 });
 
-// UV static files\napp.use('/uv/', express.static(uvPath));
+// Custom SW - wraps UV SW with importScripts
+app.get('/uv/uv.sw.js', (req, res) => {
+  const fs = await import('node:fs');
+  try {
+    const swPath = path.join(typeof uvPath === 'string' ? uvPath : uvPath.href ? new URL(uvPath).pathname : uvPath, 'uv.sw.js');
+    const content = fs.readFileSync(swPath, 'utf8');
+    res.setHeader('Service-Worker-Allowed', '/');
+    res.setHeader('Cache-Control', 'no-cache');
+    res.type('application/javascript');
+    res.end('importScripts("/uv/uv.bundle.js");\nimportScripts("/uv/uv.config.js");\n' + content);
+  } catch(e) {
+    res.setHeader('Service-Worker-Allowed', '/');
+    res.type('application/javascript');
+    res.end('importScripts("/uv/uv.bundle.js");importScripts("/uv/uv.config.js");');
+  }
+});
 
-// SW registration page (serves as landing page for Railway origin)
-const SW_PAGE = '<!DOCTYPE html><html><head><title>Overshadowed</title><script>navigator.serviceWorker.register("/uv/uv.sw.js").then(function(){window.location.href="/"}).catch(function(){window.location.href="/"})</script></head><body>Loading...</body></html>';
-app.get('/sw', (req, res) => res.type('html').end(SW_PAGE));
+// UV static files (other than sw.js which we handle above)
+app.use('/uv/', express.static(uvPath));
 
-// Handle /service/ paths DIRECTLY (for first load before SW registers)
+// Handle /service/ paths directly (for first load before SW registers)
 app.get('/service/*', (req, res) => {
   const encoded = req.path.replace('/service/', '');
   if (!encoded) return res.redirect('/');
-  
+
   let target;
   try { target = Buffer.from(encoded, 'base64').toString(); } catch(e) { return res.status(400).end('Invalid encoding'); }
   if (!target.startsWith('http://') && !target.startsWith('https://')) target = 'https://' + target;
-  
+
   try { new URL(target); } catch(e) { return res.status(400).end('Invalid URL'); }
-  
+
   const u = new URL(target);
   const mod = u.protocol === 'https:' ? https : http;
-  
-  // Inject UV SW + scripts into HTML
   const host = req.headers.host || 'localhost:' + PORT;
   const origin = 'https://' + host;
-  const injectScript = '<script src="' + origin + '/uv/uv.bundle.js"></script><script src="' + origin + '/uv/uv.config.js"></script><script>navigator.serviceWorker.register("' + origin + '/uv/uv.sw.js",{scope:"' + origin + '/"})</script>';
-  const antiFrame = '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}try{var _r=history.replaceState;history.replaceState=function(){try{return _r.apply(this,arguments)}catch(e){}}}catch(e){}try{var _p=history.pushState;history.pushState=function(){try{return _p.apply(this,arguments)}catch(e){}}}catch(e){}</script>';
-  
+
+  // UV scripts with absolute URLs (before base tag)
+  const injectScript = '<script src="' + origin + '/uv/uv.bundle.js"></script>' +
+    '<script src="' + origin + '/uv/uv.config.js"></script>' +
+    '<script>navigator.serviceWorker.register("' + origin + '/uv/uv.sw.js",{scope:"' + origin + '/"})</script>';
+
+  // Anti-frame + history.replaceState patch
+  const antiFrame = '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}' +
+    'try{var _r=history.replaceState;history.replaceState=function(){try{return _r.apply(this,arguments)}catch(e){}}}catch(e){}' +
+    'try{var _p=history.pushState;history.pushState=function(){try{return _p.apply(this,arguments)}catch(e){}}}catch(e){}</script>';
+
   const options = {
     hostname: u.hostname,
     port: u.port || (u.protocol === 'https:' ? 443 : 80),
@@ -84,6 +103,7 @@ app.get('/service/*', (req, res) => {
       proxyRes.on('end', () => {
         html = html.replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '');
         html = html.replace(/<meta[^>]+http-equiv=["']?x-frame-options["']?[^>]*>/gi, '');
+        // Inject scripts BEFORE base tag so SW scope works
         html = html.replace('<head>', '<head>' + injectScript + antiFrame + '<base href="' + u.origin + '/">');
         headers['content-length'] = Buffer.byteLength(html);
         res.writeHead(proxyRes.statusCode || 200, headers);
