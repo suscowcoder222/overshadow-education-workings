@@ -91,9 +91,10 @@ http.createServer((req, res) => {
       proxyRes.on('end', () => {
         html = html.replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '');
         html = html.replace(/<meta[^>]+http-equiv=["']?x-frame-options["']?[^>]*>/gi, '');
-        // Inject SW registration BEFORE base tag (base tag affects URL resolution)
+        // Use absolute URLs for SW (base tag affects ALL URL resolution in the document)
+        var swOrigin = 'https://' + (req.headers.host || 'localhost:' + PORT);
         html = html.replace('<head>', '<head>'
-          + '<script>navigator.serviceWorker.register("/sw.js",{scope:"/"}).catch(function(){})<\/script>'
+          + '<script>navigator.serviceWorker.register("' + swOrigin + '/sw.js",{scope:"' + swOrigin + '/"}).catch(function(){})<\/script>'
           + '<base href="' + u.origin + '/">'
           + '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}'
           + 'try{Object.defineProperty(Window.prototype,"parent",{get:function(){return this}})}catch(e){}'
