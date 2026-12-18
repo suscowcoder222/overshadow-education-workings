@@ -9,7 +9,7 @@ http.createServer((req, res) => {
   
   if (req.url === '/sw.js') {
     res.writeHead(200, {'Content-Type': 'application/javascript', 'Service-Worker-Allowed': '/'});
-    res.end('self.addEventListener("install",function(){self.skipWaiting()});self.addEventListener("activate",function(e){e.waitUntil(clients.claim())});self.addEventListener("fetch",function(e){try{var u=e.request.url;if(u.includes("/e?u=")||u===self.location.origin+"/"||u.startsWith("chrome-extension://")||u.startsWith("data:"))return;var b="";try{b=btoa(u).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_")}catch(er){return}e.respondWith(fetch("/e?u="+b,{headers:{"User-Agent":"Mozilla/5.0"}}))}catch(er){}});');
+    res.end('self.addEventListener("install",function(){self.skipWaiting()});self.addEventListener("activate",function(e){e.waitUntil(clients.claim())});var _f=0;self.addEventListener("fetch",function(e){_f++;var u=e.request.url;if(u.includes("/e?u=")||u===self.location.origin+"/"||u.startsWith("chrome-extension://")||u.startsWith("data:"))return;try{var b=btoa(u).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_");e.respondWith(fetch("/e?u="+b,{headers:{"User-Agent":"Mozilla/5.0"}}))}catch(er){}});self.addEventListener("message",function(e){e.ports[0].postMessage({count:_f})});');
     return;
   }
 
