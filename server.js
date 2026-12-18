@@ -54,6 +54,7 @@ app.get('/service/*', (req, res) => {
   if (!encoded) return res.redirect('/');
   const host = req.headers.host || 'localhost:' + PORT;
   const origin = 'https://' + host;
+  res.setHeader('Content-Security-Policy', "default-src 'none'; script-src 'self' 'unsafe-inline'; worker-src 'self'; connect-src 'self'");
   res.type('html');
   res.end('<!DOCTYPE html><html><head><title>Loading...</title>'
     + '<script src="' + origin + '/uv/uv.bundle.js"></script>'
