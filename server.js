@@ -31,8 +31,8 @@ app.get('/uv/uv.config.js', (req, res) => {
 });
 
 // Custom SW - wraps UV SW with importScripts
+import fs from 'node:fs';
 app.get('/uv/uv.sw.js', (req, res) => {
-  const fs = await import('node:fs');
   try {
     const swPath = path.join(typeof uvPath === 'string' ? uvPath : uvPath.href ? new URL(uvPath).pathname : uvPath, 'uv.sw.js');
     const content = fs.readFileSync(swPath, 'utf8');
