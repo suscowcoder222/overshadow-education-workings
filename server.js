@@ -52,7 +52,9 @@ app.get('/service/*', (req, res) => {
   const mod = u.protocol === 'https:' ? https : http;
   
   // Inject UV SW + scripts into HTML
-  const injectScript = '<script src="/uv/uv.bundle.js"></script><script src="/uv/uv.config.js"></script><script>navigator.serviceWorker.register("/uv/uv.sw.js",{scope:"/"})</script>';
+  const host = req.headers.host || 'localhost:' + PORT;
+  const origin = 'https://' + host;
+  const injectScript = '<script src="' + origin + '/uv/uv.bundle.js"></script><script src="' + origin + '/uv/uv.config.js"></script><script>navigator.serviceWorker.register("' + origin + '/uv/uv.sw.js",{scope:"/"})</script>';
   const antiFrame = '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}try{var _r=history.replaceState;history.replaceState=function(){try{return _r.apply(this,arguments)}catch(e){}}}catch(e){}try{var _p=history.pushState;history.pushState=function(){try{return _p.apply(this,arguments)}catch(e){}}}catch(e){}</script>';
   
   const options = {
@@ -82,7 +84,7 @@ app.get('/service/*', (req, res) => {
       proxyRes.on('end', () => {
         html = html.replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '');
         html = html.replace(/<meta[^>]+http-equiv=["']?x-frame-options["']?[^>]*>/gi, '');
-        html = html.replace('<head>', '<head><base href="' + u.origin + '/">' + injectScript + antiFrame);
+        html = html.replace('<head>', '<head>' + injectScript + antiFrame + '<base href="' + u.origin + '/">');
         headers['content-length'] = Buffer.byteLength(html);
         res.writeHead(proxyRes.statusCode || 200, headers);
         res.end(html);
