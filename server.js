@@ -72,7 +72,7 @@ http.createServer((req, res) => {
         var js = '';
         proxyRes.on('data', function(c) { js += c.toString(); });
         proxyRes.on('end', function() {
-          js = js.replace(/"same-origin"/g, '"cors"').replace(/'same-origin'/g, "'cors'");
+          js = js.replace(/mode:\s*"same-origin"/g, 'mode:"cors"').replace(/mode:\s*'same-origin'/g, "mode:'cors'");
           headers['content-length'] = Buffer.byteLength(js);
           res.writeHead(proxyRes.statusCode || 200, headers);
           res.end(js);
