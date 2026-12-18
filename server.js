@@ -10,18 +10,18 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const bare = createBareServer('/bare/');
 
-// UV config served as JS (BEFORE static files to override default)
+// UV config (served BEFORE static files to override default)
 const UV_CONFIG = [
-  "self.__uv$config = {",
+  'self.__uv$config = {',
   "  prefix: '/service/',",
   "  bare: '/bare/',",
-  "  encodeUrl: Ultraviolet.codec.xor.encode,",
-  "  decodeUrl: Ultraviolet.codec.xor.decode,",
+  '  encodeUrl: Ultraviolet.codec.xor.encode,',
+  '  decodeUrl: Ultraviolet.codec.xor.decode,',
   "  handler: '/uv/uv.handler.js',",
   "  bundle: '/uv/uv.bundle.js',",
   "  config: '/uv/uv.config.js',",
   "  sw: '/uv/uv.sw.js',",
-  "};"
+  '};'
 ].join('\n');
 
 app.get('/uv/uv.config.js', (req, res) => {
@@ -32,16 +32,16 @@ app.get('/uv/uv.config.js', (req, res) => {
 // UV static files
 app.use('/uv/', express.static(uvPath));
 
-// Legacy /g endpoint for backward compatibility (game loaders)
+// Serve frontend from public/
+app.use(express.static(path.join(__dirname, 'public')));
+
+// Legacy /g redirect to UV
 app.get('/g', (req, res) => {
   const target = req.query.u || req.query.url;
   if (!target) return res.status(400).end('Missing url');
   const encoded = Buffer.from(target).toString('base64').replace(/=/g, '');
   res.redirect('/service/' + encoded);
 });
-
-// Serve static files
-app.use(express.static(path.join(__dirname, 'public')));
 
 const server = createServer();
 server.on('request', (req, res) => {
