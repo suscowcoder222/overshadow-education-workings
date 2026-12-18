@@ -4,19 +4,44 @@ const urlLib = require('url');
 
 const PORT = process.env.PORT || 3000;
 
+// Service Worker that proxies all requests through /e/BASE64
+const SW_SCRIPT = `self.addEventListener('fetch', function(e) {
+  var url = e.request.url;
+  // Skip our own proxy URLs and same-origin root
+  if (url.includes('/e/') || url === self.location.origin + '/') return;
+  // Skip chrome-extension and data URLs
+  if (url.startsWith('chrome-extension://') || url.startsWith('data:')) return;
+  // Proxy everything else through the same origin
+  var encoded = btoa(url).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
+  e.respondWith(fetch('/e/' + encoded, {
+    headers: {
+      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+    }
+  }));
+});`;
+
 http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', '*');
   if (req.method === 'OPTIONS') { res.writeHead(204); res.end(); return; }
 
-  // Path-encoded proxy: /e/BASE64URL decodes and proxies
+  // Serve SW
+  if (req.url === '/sw.js') {
+    res.writeHead(200, {
+      'Content-Type': 'application/javascript',
+      'Service-Worker-Allowed': '/',
+      'Cache-Control': 'no-cache'
+    });
+    res.end(SW_SCRIPT);
+    return;
+  }
+
+  // Path-encoded proxy: /e/BASE64URL
   const pathMatch = req.url.match(/^\/e\/([A-Za-z0-9+/=_-]+)(\?.*)?$/);
-  
-  // Also support legacy /g?u= format
   const parsed = urlLib.parse(req.url, true);
   const queryTarget = parsed.query.u || parsed.query.url || '';
-  
+
   let targetUrl;
   if (pathMatch) {
     try {
@@ -52,12 +77,11 @@ http.createServer((req, res) => {
 
   const proxyReq = mod.request(options, (proxyRes) => {
     const headers = { 'access-control-allow-origin': '*' };
-    // Strip all framing/CSP headers aggressively
     const stripHeaders = ['x-frame-options','content-security-policy','content-security-policy-report-only','x-content-type-options'];
     Object.entries(proxyRes.headers).forEach(([k, v]) => {
       if (!stripHeaders.includes(k.toLowerCase())) headers[k] = v;
     });
-    // Override Railway's default CSP
+    // Override CSP to allow SW and all resources
     headers['content-security-policy'] = "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; font-src *; connect-src *; frame-src *; media-src *; worker-src 'self' blob:";
 
     const ct = (proxyRes.headers['content-type'] || '').toLowerCase();
@@ -67,8 +91,9 @@ http.createServer((req, res) => {
       proxyRes.on('end', () => {
         html = html.replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '');
         html = html.replace(/<meta[^>]+http-equiv=["']?x-frame-options["']?[^>]*>/gi, '');
-        // Inject base tag + anti-frame + history.replaceState/pushState patch
+        // Inject base tag + SW registration + anti-frame + history patch
         html = html.replace('<head>', '<head><base href="' + u.origin + '/">'
+          + '<script>navigator.serviceWorker.register("/sw.js",{scope:"/"}).catch(function(){})<\/script>'
           + '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}'
           + 'try{Object.defineProperty(Window.prototype,"parent",{get:function(){return this}})}catch(e){}'
           + 'try{var _r=history.replaceState;history.replaceState=function(){try{return _r.apply(this,arguments)}catch(e){}}}catch(e){}'
@@ -89,4 +114,4 @@ http.createServer((req, res) => {
   });
   proxyReq.end();
 
-}).listen(PORT, '0.0.0.0', () => console.log('Proxy on port ' + PORT));
+}).listen(PORT, '0.0.0.0', () => console.log('SW proxy on port ' + PORT));
