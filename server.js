@@ -50,7 +50,9 @@ http.createServer((req, res) => {
   let targetUrl;
   if (pathMatch) {
     try {
-      targetUrl = Buffer.from(pathMatch[1].replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString();
+      var b = pathMatch[1].replace(/-/g, '+').replace(/_/g, '/');
+      while (b.length % 4) b += '=';
+      targetUrl = Buffer.from(b, 'base64').toString();
     } catch(e) { targetUrl = ''; }
   } else if (queryTarget) {
     targetUrl = queryTarget;
