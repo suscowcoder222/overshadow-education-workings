@@ -91,9 +91,10 @@ http.createServer((req, res) => {
       proxyRes.on('end', () => {
         html = html.replace(/<meta[^>]+http-equiv=["']?content-security-policy["']?[^>]*>/gi, '');
         html = html.replace(/<meta[^>]+http-equiv=["']?x-frame-options["']?[^>]*>/gi, '');
-        // Inject base tag + SW registration + anti-frame + history patch
-        html = html.replace('<head>', '<head><base href="' + u.origin + '/">'
+        // Inject SW registration BEFORE base tag (base tag affects URL resolution)
+        html = html.replace('<head>', '<head>'
           + '<script>navigator.serviceWorker.register("/sw.js",{scope:"/"}).catch(function(){})<\/script>'
+          + '<base href="' + u.origin + '/">'
           + '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}'
           + 'try{Object.defineProperty(Window.prototype,"parent",{get:function(){return this}})}catch(e){}'
           + 'try{var _r=history.replaceState;history.replaceState=function(){try{return _r.apply(this,arguments)}catch(e){}}}catch(e){}'
