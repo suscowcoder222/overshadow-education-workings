@@ -60,9 +60,9 @@ app.get('/e', (req, res) => {
     var b = target.replace(/-/g, '+').replace(/_/g, '/');
     while (b.length % 4) b += '=';
     var decoded = Buffer.from(b, 'base64').toString();
-    // XOR encode for UV (simple XOR with key 2)
+    // XOR encode for UV (dynamic key: char position + 1)
     var xored = '';
-    for (var i = 0; i < decoded.length; i++) xored += String.fromCharCode(decoded.charCodeAt(i) ^ 2);
+    for (var i = 0; i < decoded.length; i++) xored += String.fromCharCode(decoded.charCodeAt(i) ^ ((i + 1) % 256));
     var uvPath = Buffer.from(xored).toString('base64').replace(/=/g, '');
     res.redirect('/service/' + uvPath);
   } catch(e) {
