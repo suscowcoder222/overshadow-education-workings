@@ -18,7 +18,7 @@ http.createServer((req, res) => {
       'if(u.indexOf("/e?u=")>=0||u===self.location.origin+"/"||u.indexOf("chrome-extension://")===0||u.indexOf("data:")===0)return;',
       'var b=btoa(u).replace(/=/g,"").replace(/\\+/g,"-").replace(/\\//g,"_");',
       'e.respondWith(fetch("/e?u="+b,{headers:{"User-Agent":"Mozilla/5.0"}}))',
-      '}catch(er){}',
+      '}catch(er){console.log(\"SW:\",u.slice(0,60),er.message)}',
       '});'
     ].join('');
     res.end(swCode);
