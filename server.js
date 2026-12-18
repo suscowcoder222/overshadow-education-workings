@@ -8,18 +8,21 @@ const PORT = process.env.PORT || 3000;
 const SW_SCRIPT = `self.addEventListener('install', function(){self.skipWaiting()});
 self.addEventListener('activate', function(e){e.waitUntil(clients.claim())});
 self.addEventListener('fetch', function(e) {
-  var url = e.request.url;
-  // Skip our own proxy URLs and same-origin root
-  if (url.includes('/e/') || url === self.location.origin + '/') return;
-  // Skip chrome-extension and data URLs
-  if (url.startsWith('chrome-extension://') || url.startsWith('data:')) return;
-  // Proxy everything else through the same origin
-  var encoded = btoa(url).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_');
-  e.respondWith(fetch('/e/' + encoded, {
-    headers: {
-      'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
-    }
-  }));
+  try {
+    var url = e.request.url;
+    // Skip our own proxy URLs and same-origin root
+    if (url.includes('/e/') || url === self.location.origin + '/') return;
+    // Skip chrome-extension and data URLs
+    if (url.startsWith('chrome-extension://') || url.startsWith('data:')) return;
+    // Proxy everything else through the same origin
+    var b64 = '';
+    try { b64 = btoa(url).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_'); } catch(ee) { return; }
+    e.respondWith(fetch('/e/' + b64, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
+      }
+    }));
+  } catch(er) {}
 });`;
 
 http.createServer((req, res) => {
