@@ -5,7 +5,9 @@ const urlLib = require('url');
 const PORT = process.env.PORT || 3000;
 
 // Service Worker that proxies all requests through /e/BASE64
-const SW_SCRIPT = `self.addEventListener('fetch', function(e) {
+const SW_SCRIPT = `self.addEventListener('install', function(){self.skipWaiting()});
+self.addEventListener('activate', function(e){e.waitUntil(clients.claim())});
+self.addEventListener('fetch', function(e) {
   var url = e.request.url;
   // Skip our own proxy URLs and same-origin root
   if (url.includes('/e/') || url === self.location.origin + '/') return;
