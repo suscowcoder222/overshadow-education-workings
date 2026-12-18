@@ -17,7 +17,7 @@ self.addEventListener('fetch', function(e) {
     // Proxy everything else through the same origin
     var b64 = '';
     try { b64 = btoa(url).replace(/=/g, '').replace(/\\+/g, '-').replace(/\\//g, '_'); } catch(ee) { return; }
-    e.respondWith(fetch('/e/' + b64, {
+    e.respondWith(fetch('/e?u=' + b64, {
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36'
       }
@@ -42,20 +42,17 @@ http.createServer((req, res) => {
     return;
   }
 
-  // Path-encoded proxy: /e/BASE64URL
-  const pathMatch = req.url.match(/^\/e\/([A-Za-z0-9+/=_-]+)(\?.*)?$/);
+  // Proxy: /e?u=BASE64URL (query param avoids path mangling)
   const parsed = urlLib.parse(req.url, true);
   const queryTarget = parsed.query.u || parsed.query.url || '';
 
   let targetUrl;
-  if (pathMatch) {
+  if (req.url.startsWith('/e') && queryTarget) {
     try {
-      var b = pathMatch[1].replace(/-/g, '+').replace(/_/g, '/');
+      var b = queryTarget.replace(/-/g, '+').replace(/_/g, '/');
       while (b.length % 4) b += '=';
       targetUrl = Buffer.from(b, 'base64').toString();
     } catch(e) { targetUrl = ''; }
-  } else if (queryTarget) {
-    targetUrl = queryTarget;
   } else {
     res.writeHead(400).end('Missing url');
     return;
