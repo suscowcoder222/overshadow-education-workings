@@ -14,19 +14,33 @@ const bare = createBareServer('/bare/');
 app.use('/uv/', express.static(uvPath));
 
 // UV config served as JS
+const UV_CONFIG = [
+  "self.__uv$config = {",
+  "  prefix: '/service/',",
+  "  bare: '/bare/',",
+  "  encodeUrl: Ultraviolet.codec.xor.encode,",
+  "  decodeUrl: Ultraviolet.codec.xor.decode,",
+  "  handler: '/uv/uv.handler.js',",
+  "  bundle: '/uv/uv.bundle.js',",
+  "  config: '/uv/uv.config.js',",
+  "  sw: '/uv/uv.sw.js',",
+  "};"
+].join('\n');
+
 app.get('/uv/uv.config.js', (req, res) => {
   res.type('application/javascript');
-  res.end();
+  res.end(UV_CONFIG);
 });
 
-// Legacy /g endpoint for backward compatibility (game loaders, etc.)
+// Legacy /g endpoint for backward compatibility (game loaders)
 app.get('/g', (req, res) => {
   const target = req.query.u || req.query.url;
   if (!target) return res.status(400).end('Missing url');
-  res.redirect('/service/' + Buffer.from(target).toString('base64').replace(/=/g, ''));
+  const encoded = Buffer.from(target).toString('base64').replace(/=/g, '');
+  res.redirect('/service/' + encoded);
 });
 
-// Serve static files (for future public/ directory)
+// Serve static files
 app.use(express.static(path.join(__dirname, 'public')));
 
 const server = createServer();
