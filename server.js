@@ -62,7 +62,7 @@ app.get('/service/*', (req, res) => {
   // Inject UV SW + scripts into HTML
   const host = req.headers.host || 'localhost:' + PORT;
   const origin = 'https://' + host;
-  const injectScript = '<script src="' + origin + '/uv/uv.bundle.js"></script><script src="' + origin + '/uv/uv.config.js"></script><script>navigator.serviceWorker.register("' + origin + '/uv/uv.sw.js",{scope:"/"})</script>';
+  const injectScript = '<script src="' + origin + '/uv/uv.bundle.js"></script><script src="' + origin + '/uv/uv.config.js"></script><script>navigator.serviceWorker.register("' + origin + '/uv/uv.sw.js",{scope:"' + origin + '/"})</script>';
   const antiFrame = '<script>try{Object.defineProperty(Window.prototype,"top",{get:function(){return this}})}catch(e){}try{var _r=history.replaceState;history.replaceState=function(){try{return _r.apply(this,arguments)}catch(e){}}}catch(e){}try{var _p=history.pushState;history.pushState=function(){try{return _p.apply(this,arguments)}catch(e){}}}catch(e){}</script>';
   
   const options = {
