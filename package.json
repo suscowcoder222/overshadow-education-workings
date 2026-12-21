@@ -9,7 +9,6 @@
   "dependencies": {
     "@titaniumnetwork-dev/ultraviolet": "^3.2.10",
     "@tomphttp/bare-server-node": "^2.0.6",
-    "express": "^4.21.0",
-    "ngrok": "^5.0.0"
+    "express": "^4.21.0"
   }
 }
