@@ -69,6 +69,7 @@ app.use('/uv/', express.static(uvPath));
 
 // ---- CSP override for ALL responses ----
 app.use((req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Content-Security-Policy', "default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; script-src * 'unsafe-inline' 'unsafe-eval'; style-src * 'unsafe-inline'; img-src * data: blob:; font-src * data:; connect-src *; frame-src *; media-src *; worker-src * blob:");
   next();
 });
@@ -158,7 +159,7 @@ app.get('/e', (req, res) => {
         proxyRes.pipe(res);
       }
     });
-    proxyReq.on('error', function(e) { res.writeHead(502).end('Proxy error'); });
+    proxyReq.on('error', function(e) { res.setHeader('Access-Control-Allow-Origin', '*'); res.writeHead(502).end('Proxy error'); });
     proxyReq.end();
   } catch(e) {
     res.status(400).end('Error: ' + e.message);
