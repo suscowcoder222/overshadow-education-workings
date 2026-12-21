@@ -74,6 +74,13 @@ app.use((req, res, next) => {
 });
 
 // ---- Simple proxy for /e?u=BASE64 (iframe content) ----
+app.options('/e', (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', '*');
+  res.status(204).end();
+});
+
 app.get('/e', (req, res) => {
   const b64 = req.query.u || '';
   if (!b64) return res.status(400).end('Missing u');
