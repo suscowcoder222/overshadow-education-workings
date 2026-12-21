@@ -39,16 +39,7 @@ app.get('/sw.js', (req, res) => {
 // ---- UV Setup ----
 app.get('/uv/uv.config.js', (req, res) => {
   res.type('application/javascript');
-  res.end(`self.__uv$config = {
-    prefix: '/service/',
-    bare: '/bare/',
-    encodeUrl: Ultraviolet.codec.xor.encode,
-    decodeUrl: Ultraviolet.codec.xor.decode,
-    handler: '/uv/uv.handler.js',
-    bundle: '/uv/uv.bundle.js',
-    config: '/uv/uv.config.js',
-    sw: '/uv/uv.sw.js',
-  };`);
+  res.end('self.__uv$config = {\n    prefix: "/service/",\n    bare: "/bare/",\n    encodeUrl: Ultraviolet.codec.xor.encode,\n    decodeUrl: Ultraviolet.codec.xor.decode,\n    handler: "/uv/uv.handler.js",\n    bundle: "/uv/uv.bundle.js",\n    config: "/uv/uv.config.js",\n    sw: "/uv/uv.sw.js",\n  };');
 });
 
 app.get('/uv/uv.sw.js', (req, res) => {
@@ -67,75 +58,68 @@ app.get('/uv/uv.sw.js', (req, res) => {
 });
 app.use('/uv/', express.static(uvPath));
 
-// ---- CSP override for ALL responses ----
+// ---- CSP + CORS for ALL responses ----
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Content-Security-Policy', "default-src * 'unsafe-inline' 'unsafe-eval' data: blob:; script-src * 'unsafe-inline' 'unsafe-eval'; style-src * 'unsafe-inline'; img-src * data: blob:; font-src * data:; connect-src *; frame-src *; media-src *; worker-src * blob:");
   next();
 });
 
-// ---- Simple proxy for /e?u=BASE64 (iframe content) ----
+// ---- OPTIONS handler for /e ----
 app.options('/e', (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', '*');
   res.status(204).end();
 });
 
-app.get('/e', (req, res) => {
+// ---- Shared proxy handler for GET + POST ----
+function handleProxy(req, res) {
   const b64 = req.query.u || '';
   if (!b64) return res.status(400).end('Missing u');
-  
   try {
     var b = b64.replace(/-/g, '+').replace(/_/g, '/');
     while (b.length % 4) b += '=';
     var target = Buffer.from(b, 'base64').toString();
     if (!target.startsWith('http')) target = 'https://' + target;
     var u = new URL(target);
-    
     var mod = u.protocol === 'https:' ? https : http;
     var opts = {
       hostname: u.hostname, port: u.port || 443,
       path: u.pathname + u.search,
-      headers: {'User-Agent': 'Mozilla/5.0', 'Accept': '*/*'},
+      method: req.method,
+      headers: {'User-Agent': 'Mozilla/5.0', 'Accept': '*/*', 'Content-Type': req.headers['content-type'] || 'application/x-www-form-urlencoded'},
       timeout: 30000
     };
-
     var proxyReq = mod.request(opts, function(proxyRes) {
-      var headers = {'access-control-allow-origin': '*'};
+      var headers = {'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': '*'};
       ['x-frame-options','content-security-policy','content-security-policy-report-only'].forEach(function(h) { delete headers[h]; });
-      
       var ct = (proxyRes.headers['content-type'] || '').toLowerCase();
-      
       if (ct.includes('text/html')) {
         var html = '';
         proxyRes.on('data', function(c) { html += c.toString(); });
         proxyRes.on('end', function() {
-          html = html.replace(/<meta[^>]+http-equiv=["']?(?:content-security-policy|x-frame-options)["']?[^>]*>/gi, '');
+          html = html.replace(/<meta[^>]+http-equiv=[\"']?(?:content-security-policy|x-frame-options)[\"']?[^>]*>/gi, '');
           html = html.replace(/x-frame-options/gi, 'x-frame-options-removed');
-          
-          // Rewrite ALL external resource URLs to go through proxy
-          // This ensures JS gets the same-origin->cors rewrite even without SW
           var origin = u.origin;
-          html = html.replace(/(<script[^>]+src=["'])(https?:\/\/[^"']+)(["'])/gi, function(m, pre, url, post) {
+          html = html.replace(/(<script[^>]+src=[\"'])(https?:\/\/[^\"']+)([\"'])/gi, function(m, pre, url, post) {
             if (url.indexOf(origin) !== 0 && url.indexOf('chrome-extension') === -1) {
               var host = req.headers.host || 'localhost:' + PORT; return pre + 'https://' + host + '/e?u=' + Buffer.from(url).toString('base64').replace(/=/g, '') + post;
             }
             return m;
           });
-          html = html.replace(/(<link[^>]+href=["'])(https?:\/\/[^"']+)(["'])/gi, function(m, pre, url, post) {
+          html = html.replace(/(<link[^>]+href=[\"'])(https?:\/\/[^\"']+)([\"'])/gi, function(m, pre, url, post) {
             if (url.indexOf(origin) !== 0 && url.indexOf('chrome-extension') === -1) {
               var host = req.headers.host || 'localhost:' + PORT; return pre + 'https://' + host + '/e?u=' + Buffer.from(url).toString('base64').replace(/=/g, '') + post;
             }
             return m;
           });
-          html = html.replace(/(<img[^>]+src=["'])(https?:\/\/[^"']+)(["'])/gi, function(m, pre, url, post) {
+          html = html.replace(/(<img[^>]+src=[\"'])(https?:\/\/[^\"']+)([\"'])/gi, function(m, pre, url, post) {
             if (url.indexOf(origin) !== 0 && url.indexOf('data:') === -1) {
               var host = req.headers.host || 'localhost:' + PORT; return pre + 'https://' + host + '/e?u=' + Buffer.from(url).toString('base64').replace(/=/g, '') + post;
             }
             return m;
           });
-          
           var swOrigin = 'https://' + (req.headers.host || 'localhost:' + PORT);
           html = html.replace('<head>', '<head>'
             + '<script>navigator.serviceWorker.register("' + swOrigin + '/sw.js",{scope:"' + swOrigin + '/"}).then(function(){if(!sessionStorage.getItem("swr")){sessionStorage.setItem("swr","1");setTimeout(function(){location.reload()},500)}}).catch(function(){})</script>'
@@ -160,11 +144,16 @@ app.get('/e', (req, res) => {
       }
     });
     proxyReq.on('error', function(e) { res.setHeader('Access-Control-Allow-Origin', '*'); res.writeHead(502).end('Proxy error'); });
-    proxyReq.end();
+    if (req.method === 'POST') req.pipe(proxyReq);
+    else proxyReq.end();
   } catch(e) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
     res.status(400).end('Error: ' + e.message);
   }
-});
+}
+
+app.get('/e', handleProxy);
+app.post('/e', handleProxy);
 
 // ---- Legacy /g redirect ----
 app.get('/g', (req, res) => {
