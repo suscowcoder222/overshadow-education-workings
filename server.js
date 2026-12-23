@@ -94,6 +94,8 @@ function handleProxy(req, res) {
     var proxyReq = mod.request(opts, function(proxyRes) {
       var headers = {'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': '*'};
       ['x-frame-options','content-security-policy','content-security-policy-report-only'].forEach(function(h) { delete headers[h]; });
+      // Copy the upstream Content-Type so JS/WASM modules load correctly
+      if (proxyRes.headers['content-type']) headers['content-type'] = proxyRes.headers['content-type'];
       var ct = (proxyRes.headers['content-type'] || '').toLowerCase();
       if (ct.includes('text/html')) {
         var html = '';
