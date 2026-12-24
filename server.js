@@ -7,6 +7,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 import http from 'node:http';
 import https from 'node:https';
+import { WebSocketServer } from 'ws';
+import net from 'node:net';
 
 const PORT = process.env.PORT || 3000;
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -167,6 +169,31 @@ app.get('/g', (req, res) => {
 // ---- Serve frontend ----
 app.use(express.static(path.join(__dirname, 'public')));
 
+// ---- EaglerX 26.3 Relay ----
+const wss = new WebSocketServer({ noServer: true });
+
+wss.on('connection', function(ws, req) {
+  var url = new URL(req.url, 'http://x');
+  var target = url.searchParams.get('target') || '';
+  var parts = target.split(':');
+  var host = parts[0] || 'localhost';
+  var port = parseInt(parts[1]) || 25565;
+
+  var tcp = net.connect(port, host, function() {
+    ws.on('message', function(data) {
+      if (Buffer.isBuffer(data)) tcp.write(data);
+      else if (typeof data === 'string') tcp.write(data);
+      else if (data instanceof ArrayBuffer) tcp.write(Buffer.from(data));
+    });
+    ws.on('close', function() { tcp.end(); });
+    tcp.on('data', function(d) { try { ws.send(d); } catch(e) {} });
+    tcp.on('end', function() { try { ws.close(); } catch(e) {} });
+    tcp.on('error', function() { try { ws.close(); } catch(e) {} });
+  });
+  tcp.on('error', function() { try { ws.close(); } catch(e) {} });
+  ws.on('error', function() { try { tcp.end(); } catch(e) {} });
+});
+
 // ---- Bare server + HTTP server ----
 const server = createServer();
 server.on('request', (req, res) => {
@@ -179,6 +206,10 @@ server.on('request', (req, res) => {
 server.on('upgrade', (req, socket, head) => {
   if (bare.shouldRoute(req)) {
     bare.routeUpgrade(req, socket, head);
+  } else if (req.url && req.url.startsWith('/eagler/')) {
+    wss.handleUpgrade(req, socket, head, function(ws) {
+      wss.emit('connection', ws, req);
+    });
   } else {
     socket.end();
   }
