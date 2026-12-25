@@ -13,7 +13,7 @@ if [ -f /tmp/ngrok.tgz ]; then
   
   # Start ngrok
   echo "Starting ngrok tunnel..."
-  /tmp/ngrok authtoken 3NlnDFH7OT3sZMNKx7gdyse372J_3qNQcjLxjWg8dpYx6K38n > /dev/null 2>&1
+  /tmp/ngrok authtoken 3NwtjSkWdwWKcnfaWgE3lTY4MZ0_5BtRixUZXRexT5dMJNVMh > /dev/null 2>&1
   /tmp/ngrok http $PORT --log=stdout > /tmp/ngrok.log 2>&1 &
   
   # Wait for tunnel
