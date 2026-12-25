@@ -24,6 +24,7 @@ if [ -f /tmp/ngrok.tgz ]; then
     echo "NGROK_TUNNEL=$URL"
     echo "NGROK TUNNEL: $URL"
     echo "========================================"
+    echo "$URL" > /app/ngrok-url.txt
   else
     echo "ngrok URL not found yet. Checking log..."
     cat /tmp/ngrok.log 2>/dev/null | tail -5

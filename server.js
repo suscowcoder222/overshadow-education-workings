@@ -15,6 +15,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 const bare = createBareServer('/bare/');
 
+// ---- Ngrok URL endpoint ----
+app.get('/ngrok-url', (req, res) => {
+  var fpath = '/app/ngrok-url.txt';
+  try {
+    var data = fs.readFileSync(fpath, 'utf8').trim();
+    res.json({ url: data, status: 'ok' });
+  } catch(e) {
+    res.json({ url: null, status: 'not_ready' });
+  }
+});
+
 // ---- SW file ----
 app.get('/sw.js', (req, res) => {
   var swCode = [
